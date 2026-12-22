@@ -296,32 +296,62 @@ function select(e){
  if(!area)chosen=+t.dataset.line
  draw()
 }
-$('map').onclick=e=>{if(!drag?.moved)select(e)}
-$('map').onkeydown=e=>{if(e.key==='Enter')select(e)}
+const map=$('map')
+let suppressClick=false
+map.onclick=e=>{
+ if(!suppressClick||e.detail===0)select(e)
+ suppressClick=false
+}
+map.onkeydown=e=>{if(e.key==='Enter')select(e)}
 $('list').onclick=select
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
  mode=b.dataset.mode
  document.querySelectorAll('[data-mode]').forEach(el=>el.classList.toggle('on',el===b))
  draw()
 })
+function applyView(){
+ const width=1100/scale,height=810/scale
+ ox=Math.max(0,Math.min(1100-width,ox))
+ oy=Math.max(0,Math.min(810-height,oy))
+ map.setAttribute('viewBox',[ox,oy,width,height].join(' '))
+ map.classList.toggle('zoomed',scale>1)
+}
 function zoom(z){
- const n=Math.min(3.5,Math.max(1,z))
- ox+=550/scale-550/n;oy+=405/scale-405/n;scale=n
- ox=Math.max(0,Math.min(1100-1100/n,ox));oy=Math.max(0,Math.min(810-810/n,oy))
- $('map').setAttribute('viewBox',[ox,oy,1100/n,810/n].join(' '))
+ const next=Math.min(3.5,Math.max(1,z))
+ ox+=550/scale-550/next
+ oy+=405/scale-405/next
+ scale=next
+ applyView()
 }
 $('plus').onclick=()=>zoom(scale*1.35)
 $('minus').onclick=()=>zoom(scale/1.35)
 $('reset').onclick=()=>zoom(1)
-$('map').onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox,oy}}
-$('map').onpointermove=e=>{
- if(!drag||!e.buttons||scale===1)return
- const ratio=Math.max(1100/$('map').clientWidth,810/$('map').clientHeight)/scale
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y
- if(Math.abs(dx)+Math.abs(dy)>4){
-  drag.moved=true;ox=drag.ox-dx*ratio;oy=drag.oy-dy*ratio;zoom(scale)
- }
+map.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ suppressClick=false
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,ox,oy,ratio:1/map.getScreenCTM().a}
 }
+map.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId||scale===1)return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+ if(!drag.moved){
+  if(Math.hypot(dx,dy)<7)return
+  map.setPointerCapture(e.pointerId)
+  map.classList.add('panning')
+  drag.moved=true
+ }
+ ox=drag.ox-dx*drag.ratio
+ oy=drag.oy-dy*drag.ratio
+ applyView()
+}
+function finishDrag(e){
+ if(!drag||e.pointerId!==drag.id)return
+ suppressClick=!!drag.moved
+ drag=null
+ map.classList.remove('panning')
+}
+map.onpointerup=map.onpointercancel=map.onlostpointercapture=finishDrag
+map.onpointerleave=e=>{if(!map.hasPointerCapture(e.pointerId))finishDrag(e)}
 async function get(path){
  const r=await fetch(path)
  if(!r.ok)throw Error(r.status)
@@ -360,4 +390,4 @@ function tick(){
  if(cursor===null&&$('moment').textContent!==hm(nowMinute()))refresh()
 }
 $('clock').textContent=jst().slice(11,19)+' JST'
-refresh();setInterval(tick,1000);setInterval(()=>{if(date===today())refresh()},15000)
+refresh();setInterval(tick,1000);setInterval(()=>{if(!drag&&date===today())refresh()},15000)

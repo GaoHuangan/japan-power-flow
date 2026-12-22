@@ -77,6 +77,67 @@ def test_map():
         assert "净受电" in page.locator(".net").inner_text()
         page.locator("#allRoutes").click()
         assert page.locator("#list").is_visible()
+        # The inspector may change height, but the map and controls must stay put.
+        for width in (1280, 1041, 683, 390):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.locator("#reset").click()
+            page.locator("#plus").click()
+            svg = page.locator("#map")
+            def layout():
+                return (svg.bounding_box(), svg.get_attribute("viewBox"),
+                        page.locator("#timeline").bounding_box())
+            before = layout()
+            page.locator("[data-area='关西'] .card").click()
+            assert layout() == before, (width, before, layout())
+            page.locator("#areaSelect").select_option(label="中国")
+            assert layout() == before, (width, before, layout())
+            page.locator("[data-mode='flow']").click()
+            assert layout() == before, (width, before, layout())
+            page.locator("#areaSelect").select_option(value="")
+            assert layout() == before, (width, before, layout())
+        page.locator("#reset").click()
+        # A short pointer wobble is a click. A drag pans without selecting a card.
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.locator("#plus").click()
+        card = page.locator("[data-area='关西'] .card").bounding_box()
+        x, y = card["x"]+30, card["y"]+15
+        view = svg.get_attribute("viewBox")
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x+3, y+3)
+        page.mouse.up()
+        assert page.locator("#areaSelect").input_value() == "关西"
+        assert svg.get_attribute("viewBox") == view
+        page.locator("#allRoutes").click()
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x+45, y+10, steps=5)
+        page.mouse.up()
+        moved = svg.get_attribute("viewBox")
+        assert moved != view and page.locator("#areaSelect").input_value() == ""
+        page.mouse.move(x+90, y+30)
+        assert svg.get_attribute("viewBox") == moved
+        page.locator("#reset").click()
+        assert svg.get_attribute("viewBox") == "0 0 1100 810"
+        # Stacked layouts must reserve vertical space for the absolute SVG.
+        for width in (683, 390, 680, 981, 1040, 1041, 1440):
+            page.set_viewport_size({"width": width, "height": 820})
+            box = page.locator("#map").bounding_box()
+            assert box and box["height"] >= 280, (width, box)
+            assert page.locator("#map .card").first.is_visible()
+            assert page.locator("#timeline").bounding_box()["y"] >= box["y"] + box["height"] - 1
+        for width in (685, 538):
+            page.set_viewport_size({"width": width, "height": 621})
+            page.evaluate("window.scrollTo(0,0)")
+            initial_view = svg.get_attribute("viewBox")
+            timeline = page.locator("#timeline").bounding_box()
+            assert timeline["y"] + timeline["height"] <= 621
+            for name in ("九州", "北海道", "四国", "关西"):
+                page.locator(f"[data-area='{name}'] .card").click()
+                assert page.locator("#areaSelect").input_value() == name
+                assert svg.get_attribute("viewBox") == initial_view
+                assert page.evaluate("window.scrollY") == 0
+                assert page.locator("#timeline").bounding_box() == timeline
         browser.close()
 
 
