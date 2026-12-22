@@ -26,7 +26,9 @@ def demo():
             caps[stamp] = [1234 + 30*i, 25 + 111*i]
         lines.append(dict(name=NAMES[i], route=route, series=series, capacity=caps))
     market = dict(day=DAY.replace("-", "/"), areas=AREAS, errors=[],
-                  groups=[[dict(areas=["九州","中国"],buy=12014,sell=12035.3),dict(areas=["东京"])]]*48,
+                  groups=[[dict(areas=["九州"],buy=12014,sell=12035.3)] +
+                          [dict(areas=[name]) for name in AREAS[:-1]]]*48,
+                  spot=[dict(buy=40213.5, sell=43587.2, cleared=31724.8)]*48,
                   intraday=[None]*27+[35.33]+[None]*20,
                   prices=[[13.25, 14.77, 21.32, 17.24, 12.64, 11.49, 9.86, 8.15, 7.92]]*48,
                   reserve=[[14.28, 9.94, 8.35, 11.7, 17.03, 14.54, 10.42, 19.85, 22.4]]*48,
@@ -41,8 +43,14 @@ def test_map():
     def respond(route):
         path = route.request.url.split("://")[1].partition("/")[2]
         if path.startswith("api/observations/"):
-            slot = [{"free": 12}, {"free": -2}]
-            obs = {"links": {"seen": DAY+"T10:00:00+09:00", "data": {"中国 九州": [slot]*48}}}
+            slot = [{"free": 12, "plan": 320, "limit": 450, "margin": 118, "cause": "周波数"}, {"free": -2}]
+            seen = DAY+"T10:00:00+09:00"
+            obs = {"links": {"seen": seen, "data": {
+                       "中国 九州": [slot]*48,
+                       "中国 四国": [[{"free": 140}, {"free": -8}]]*48,
+                       "关西 中国": [[{"free": 25}, {"free": -50}]]*48}},
+                   "prices": {"seen": seen, "data": {"prices": data["market"]["prices"]}},
+                   "stops": {"seen": seen, "data": []}}
             route.fulfill(json=obs if path.endswith("10:05:00") else {})
         elif path.startswith("api/"):
             route.fulfill(json=data[path.split("/")[1]])
@@ -82,6 +90,10 @@ def test_map():
         assert page.locator("#grid tbody tr").count() > 100
         page.locator("#done").click()
         page.locator("#areaSelect").select_option(label="九州")
+        if "--screenshots" in sys.argv:
+            page.locator("[data-mode=flow]").click()
+            page.locator("#health").evaluate("el => el.textContent = '演示数据 · 历史回看'")
+            page.screenshot(path=ROOT / "docs/region.png", animations="disabled")
         assert "九州日前 ¥7.92" in page.locator("#netPanel").inner_text()
         assert "全国时间前均价 ¥35.33" in page.locator("#netPanel").inner_text()
         page.locator("#record").click()
@@ -214,6 +226,15 @@ def test_map():
                         page.wait_for_selector("#gridArea")
                     assert page.locator("#researchDialog").evaluate("e=>e.scrollWidth <= e.clientWidth")
                     page.click("#rClose")
+        if "--screenshots" in sys.argv:
+            page.set_viewport_size({"width": 1360, "height": 1380})
+            page.click("#buyOpen")
+            page.select_option("#orderList", "0")
+            page.wait_for_selector("#answer table")
+            page.locator("#researchDialog").screenshot(
+                path=ROOT / "docs/purchase.png", animations="disabled",
+                style="#researchDialog .scroll {max-height: none}",
+            )
         browser.close()
 
 
