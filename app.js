@@ -175,16 +175,23 @@ function draw(){
  $('intra').textContent='全国时间前均价 '+intradayText(m)
  $('guide').textContent=mode==='flow'?'同色双弧 · 粗线为净潮流 MW':'同色双弧 · 沿箭头可送 MW'
  const offset=endSlot(m)*30
- let svg=`<defs><filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#133651" flood-opacity=".11"/></filter></defs>
- <image href="/japan.svg" x="128" y="100" width="950" height="640"/>
- ${label(32,46,'日本电力流向',32,'#0c293b',700)}
- ${label(33,76,date+'　'+hm(offset)+' – '+hm(offset+30)+' JST　·　'+(active?'当前交割时段':'历史回看'),17,'#4b6377',500)}
- ${label(33,113,'区域日前价　日元 / kWh',16,'#465f72')}
- ${label(33,145,'●  ＜10',17,'#087e78')}${label(128,145,'●  10 – 20',17,'#2763ac')}${label(250,145,'●  ≥20',17,'#c35c25')}
- <rect x="32" y="168" width="337" height="53" rx="12" fill="#10344a"/>
- ${label(48,202,'全国时间前均价',20,'#d6edf6',500)}
- ${label(351,203,intradayText(m),26,'#64efd0',700,'end')}
- ${label(810,710,'P A C I F I C   O C E A N',14,'#95aebb',400)}`
+ const prices=Object.keys(coords).filter(n=>n!=='环网').map(n=>region(n,m).price).filter(Number.isFinite)
+ const spread=prices.length===9?Math.max(...prices)-Math.min(...prices):null
+ const rangeTitle={zh:'九区日前价差',ja:'9エリア前日値差',en:'Day-ahead spread'}[languagePicker.value]
+ let svg=`<image href="/japan.svg" x="128" y="100" width="950" height="640"/>
+ <path d="M32 20H70" stroke="#005899" stroke-width="4"/>
+ ${label(82,25,'01   /   POWER MARKET',15,'#005899',700)}
+ ${label(32,70,'日本电力流向',36,'#102945',700)}
+ ${label(33,100,date+'　'+hm(offset)+' – '+hm(offset+30)+' JST　·　'+(active?'当前交割时段':'历史回看'),17,'#465d75',500)}
+ <path d="M32 118H414M220 132V191" stroke="#b9cbd9" stroke-width="1.3"/>
+ ${label(33,149,'全国时间前均价',17,'#415a70',500)}
+ ${label(33,187,intradayText(m),30,'#005899',700)}
+ <g><title>${rangeTitle} · max − min</title>
+ ${label(244,149,rangeTitle,17,'#415a70',500)}
+ ${label(244,187,spread==null?'—':'¥'+fmt(spread,2),30,'#102945',700)}</g>
+ ${label(33,220,'区域日前价　日元 / kWh',16,'#465f72')}
+ ${label(33,246,'■  ＜10',16,'#126960')}${label(128,246,'■  10 – 20',16,'#205789')}${label(250,246,'■  ≥20',16,'#a94c12')}
+ ${label(810,710,'P A C I F I C   O C E A N',14,'#758eab',400)}`
  let delayed=0
  let cards='',dots='',rows='',bad=0
  for(const [name,[x,y,cx,cy]] of Object.entries(coords)){
@@ -193,12 +200,12 @@ function draw(){
    continue
   }
   const {price,load,time,late,reserve}=region(name,m)
-  const color=price==null?'#6d8193':price<10?'#087e78':price<20?'#2763ac':'#c35c25'
+  const color=price==null?'#6d8193':price<10?'#126960':price<20?'#205789':'#a94c12'
   if(late||load==null)bad++
   svg+=`<path d="M${x} ${y} L${cx+96} ${cy+44}" stroke="#678799" stroke-width="1.7" stroke-dasharray="4 3"/>`
   dots+=`<g data-area="${name}"><circle cx="${x}" cy="${y}" r="13" fill="${color}" opacity=".18"/><circle cx="${x}" cy="${y}" r="8" fill="${color}" stroke="#fff" stroke-width="3"/></g>`
   cards+=`<g transform="translate(${cx},${cy})" data-area="${name}" tabindex="0" role="button"><title>${name} · 查看区域曲线</title>
-  <rect class="card" width="195" height="89" rx="12" fill="#fff" stroke="${area===name?color:'#cbdce3'}" stroke-width="${area===name?3:1}" filter="url(#shadow)"/>
+  <rect class="card" width="195" height="89" rx="1" fill="#fff" stroke="${area===name?color:'#b4c5d4'}" stroke-width="${area===name?3:1}"/>
   ${label(12,27,name,languagePicker.value==='en'?16:19)}${label(183,28,'¥'+fmt(price,2),23,color,700,'end')}
   ${label(12,53,fmt(load)+' MW',17,'#213c54')}${label(183,53,load==null?'—':time,15,late?'#be561e':'#60798a',500,'end')}
   ${label(12,77,'备用率',15,'#536d80',500)}${label(183,77,fmt(reserve,2)+'%',17,reserve!=null&&reserve<8?'#bf541c':'#254660',600,'end')}</g>`
@@ -232,7 +239,7 @@ function draw(){
     const str=mode==='cap'?capfmt(value):fmt(value)
     const w=str.length*9+14
     shapes+=`<path d="M${mx+sign*nx*14} ${my+sign*ny*14}L${tx} ${ty}" stroke="${color}" stroke-width="1.2" fill="none"/>`
-    texts+=`<g data-line="${i}" opacity="${opacity}" transform="translate(${tx},${ty})"><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="7" fill="${picked?color:'#fff'}" stroke="${color}"/>${label(0,5,str,15,picked?'white':color,700,'middle')}</g>`
+    texts+=`<g data-line="${i}" opacity="${opacity}" transform="translate(${tx},${ty})"><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="2" fill="${picked?color:'#fff'}" stroke="${color}"/>${label(0,5,str,15,picked?'white':color,700,'middle')}</g>`
    }
   }
   svg+=`<g data-line="${i}" opacity="${opacity}" tabindex="0" role="button"><title>${a} → ${b}　${fmt(caps[0],3)} MW ／ ${b} → ${a}　${fmt(caps[1],3)} MW</title>${shapes}</g>`
@@ -251,7 +258,7 @@ function draw(){
  }
  const warn=[!validDay()?'市场数据':market.published&&Date.now()-Date.parse(market.published.replaceAll('/','-').replace(' ','T')+':00+09:00')>3600000?'备用率':'',bad?'负荷 '+bad+' 区':'',delayed?'线路 '+delayed+' 组':'',...(market.errors||[]).filter(e=>e==='reserve'||e==='prices'||e==='intraday').map(e=>e==='reserve'?'备用率':e==='intraday'?'时间前':'日前')].filter(Boolean)
  $('health').textContent=offline?'连接中断':!active?'历史回看':warn.length?'延迟 / 缺报　'+warn.join(' · '):'自动更新中'
- $('health').style.color=warn.length||offline?'#ffbe79':''
+ $('health').style.color=warn.length||offline?'#ffd195':'#b9dcf6'
  $('pub').textContent='发布时间 '+(market.published||'—')+' JST'
  $('checks').textContent='备用率发布 '+(market.published?.slice(-5)||'—')+'　·　市场采集 '+(market.checked?.slice(11,16)||'—')+' JST'
  detail()
@@ -300,10 +307,10 @@ function areaTrends(m){
    <div class="traceKeys">${keys}</div>
    <svg aria-label="${title}历史曲线" viewBox="0 0 300 50" preserveAspectRatio="none">
    ${low<0&&high>=0?'<path d="M0 '+y(0)+'H300" stroke="#718699" stroke-dasharray="3 3"/>':''}
-   ${paths}<path d="M${x(m/5)} 0v50" stroke="#ffbe79" stroke-width="1.5"/></svg>
+   ${paths}<path d="M${x(m/5)} 0v50" stroke="#b15a1c" stroke-width="1.5"/></svg>
    <small>${values.length?'范围 '+fmt(low,digits)+' ～ '+fmt(high,digits):'暂无数据'}</small></div>`
  }
- const mint='#53e5c6',blue='#90baff'
+ const mint='#005899',blue='#ae5415'
  $('detail').innerHTML=`<div class="heading"><h2>同步走势 · ${hm(m)}</h2><button id="record">详细数据 ↗</button></div>
  <small>点击曲线回看 · 每行独立刻度</small>
  <div class="heading dim"><span>00:00</span><span>${hm(last)}</span></div>
@@ -340,7 +347,7 @@ function detail(){
  const d=points.map(([t,v],i)=>(!i||toMin(t)-toMin(points[i-1][0])>5?'M':'L')+x(toMin(t))+','+y(v)).join(' ')
  $('detail').innerHTML=`<div class="heading"><h2>${a+' → '+b+' · 正向为正'}</h2><button id="record">详细数据 ↗</button></div>
  <div class="heading"><strong>${fmt(mw)} <small>MW</small></strong><small>${(time||'—')+' 实测'}</small></div>
- <svg id="chart" viewBox="0 0 310 70" preserveAspectRatio="none" style="cursor:crosshair"><path d="M0 ${y(0)}H310" stroke="#526782" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="#56e5c4" stroke-width="2"/><path d="M${x(m)} 0V70" stroke="#ffbe79"/></svg>
+ <svg id="chart" viewBox="0 0 310 70" preserveAspectRatio="none" style="cursor:crosshair"><path d="M0 ${y(0)}H310" stroke="#526782" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="#005899" stroke-width="2"/><path d="M${x(m)} 0V70" stroke="#b15a1c"/></svg>
  <div class="heading dim"><span>00:00</span><span>${hm(last)}</span></div>
  <div class="dim">${'空容量　'+a+'→'+b+' '+capfmt(caps[0])+'　/　'+b+'→'+a+' '+capfmt(caps[1])+' MW'}</div>`
  $('record').onclick=records

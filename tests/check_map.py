@@ -64,6 +64,8 @@ def test_map():
         assert "—" in page.locator("#intra").inner_text()
         page.locator("#next").click()
         assert "¥35.33" in page.locator("#map").text_content()
+        assert "¥13.40" in page.locator("#map").text_content()
+        assert page.locator("aside").evaluate("e=>getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
         colors = []
         for mode in ("flow", "cap"):
             page.locator(f"[data-mode={mode}]").click()
@@ -201,6 +203,17 @@ def test_map():
         page.select_option("#orderList", "0")
         page.wait_for_selector("#answer table")
         assert "Snapshot covers volume" in page.inner_text("#answer")
+        page.click("#rClose")
+        for lang in ("ja", "en", "zh"):
+            page.select_option("#language", lang)
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 790})
+                for button in ("#gridOpen", "#buyOpen"):
+                    page.click(button)
+                    if button == "#gridOpen":
+                        page.wait_for_selector("#gridArea")
+                    assert page.locator("#researchDialog").evaluate("e=>e.scrollWidth <= e.clientWidth")
+                    page.click("#rClose")
         browser.close()
 
 
