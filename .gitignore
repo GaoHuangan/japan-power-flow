@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+snapshot.json
+snapshot.tmp
+market.json
+market.tmp
+history/
+.env
+.env.*
+*.py[cod]
+.pytest_cache/
+*.log
+.DS_Store
+.idea/
+.vscode/

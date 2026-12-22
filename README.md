@@ -1,0 +1,79 @@
+<div align="center">
+
+# Japan Power Flow
+
+**日本电力流向地图 · 9 个电力区域 · 10 组跨区潮流**
+
+[![Checks](https://github.com/GaoHuangan/japan-power-flow/actions/workflows/checks.yml/badge.svg)](https://github.com/GaoHuangan/japan-power-flow/actions/workflows/checks.yml)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
+![Frontend](https://img.shields.io/badge/Frontend-SVG%20%2B%20JavaScript-087f78)
+
+[快速启动](#快速启动) · [地图操作](#地图操作) · [数据说明](docs/data.md) · [参与贡献](CONTRIBUTING.md)
+
+</div>
+
+在同一张地图上查看日本九个区域的日前电价、用电负荷和备用率。沿箭头追踪跨区送电方向，切换到剩余容量模式，比较同一条连系线还能向两端分别送出多少电力。
+
+![日本九区电力流向地图，右侧为线路列表和选中线路的历史曲线](docs/flow.png)
+
+> 预览使用离线演示数据。运行后从各发布方获取公开数据，首次加载时线路逐条出现。
+
+## 快速启动
+
+需要 Python 3.11 或更高版本、现代浏览器和网络连接。无需数据库或前端构建工具。
+
+**Windows** 下载或克隆项目后，双击 [start.cmd](start.cmd)，在浏览器打开 [本地地图](http://127.0.0.1:8765/)。首次运行会创建虚拟环境并安装依赖。
+
+**macOS / Linux**
+
+```bash
+git clone https://github.com/GaoHuangan/japan-power-flow.git
+cd japan-power-flow
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python server.py
+```
+
+打开 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。保持终端运行，按 Ctrl+C 停止。服务仅监听本机地址。
+
+## 地图操作
+
+| 想了解什么 | 在哪里看 |
+| --- | --- |
+| 电从哪边流向哪边 | 同一对区域的往返弧线同色。粗线与流动箭头表示实际净潮流，右侧色点对应同一组线路。 |
+| 反方向还能送多少电 | 切换到 **剩余容量**，分别查看 A → B 和 B → A 的官方空容量。 |
+| 何时发生流向反转 | 点击线路，拖动时间轴或播放历史。曲线以标题标出的方向为正，反向为负。 |
+| 怎么查某一时刻的精确值 | 点击区域或线路，打开 **详细数据**，选中一行跳转到该时刻。 |
+| 怎么回到最新观测 | 点击 **实时**。虚线表示线路延迟或缺报，橙色负荷时间表示该区数据延迟。 |
+
+<details>
+<summary>展开查看双向剩余容量示例</summary>
+
+![同一条线路的两条同色弧线分别标出两个方向的剩余容量](docs/cap.png)
+
+</details>
+
+## 数据与时效
+
+| 指标 | 来源 | 时间口径 |
+| --- | --- | --- |
+| 实际净潮流、双向剩余容量 | [OCCTO 系統情報サービス](https://www.occto.or.jp/institution/keitoujouhou/) | 5 分钟区间，MW |
+| 区域电价 | [JEPX 日前市场](https://www.jepx.jp/electricpower/market-data/spot/) | 当日 48 个半小时交割时段，日元/kWh |
+| 用电负荷 | [各区域输配电公司](https://www.occto.or.jp/institution/keitoujouhou/) | 通常为 5 分钟实测，部分历史仅有小时值 |
+| 区域备用率 | [OCCTO 広域予備率](https://web-kohyo.occto.or.jp/kks-web-public/) | 当前半小时区域预测，% |
+
+时间均为日本标准时间（JST）。后台目标采集周期为 5 分钟，页面每 15 秒同步本地缓存。各发布方可能延迟或修订数据，请查看每项观测的时间。中部、北陆、关西采用环网合计值。
+
+## 历史回放
+
+运行期间按日期保存最新版本。选择时间轴左侧的日期即可回放。补采某个过去日期时，在虚拟环境内运行以下命令。
+
+```bash
+python backfill.py 2026-05-20
+```
+
+可用日期取决于各站的保留范围。回放可能包含事后修订，缺测值显示为 `—`。更多细节见 [数据与回放说明](docs/data.md)。
+
+## 来源与致谢
+
+地图基于 [Natural Earth](https://www.naturalearthdata.com/) 简化绘制。项目独立整理并可视化 OCCTO、JEPX 及各地输配电公司发布的数据。节点和线路仅作示意。使用或再分发原始数据时请遵守各发布方的使用条件。
