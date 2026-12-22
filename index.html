@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Japan Power Flow · 日本电力地图</title>
-<link rel="stylesheet" href="/style.css"><script defer src="/locales.js"></script><script defer src="/app.js"></script></head>
+<link rel="stylesheet" href="/style.css"><script defer src="/locales.js"></script><script defer src="/app.js"></script><link rel="stylesheet" href="/analysis.css"><script defer src="/analysis.js"></script></head>
 <body>
 <header>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#3be1bd"/><path d="M5 19h8l5-12-1 22 6-13h8" fill="none" stroke="#0b2335" stroke-width="3" stroke-linejoin="round"/></svg>Japan Power Flow</div>
@@ -20,6 +20,8 @@
 <div class="legend"><span><b>¥</b> 区域日前价 / kWh</span><span id="intra">全国时间前均价 —</span><span>负荷 MW · 实测时刻</span><span>区域备用率 %</span><span id="guide"></span></div>
 </section>
 <aside>
+<nav id="research"><button id="gridOpen">OCCTO</button><button id="buyOpen"></button></nav>
+<div id="supply"></div>
 <div id="netPanel" hidden></div><div id="overview">
 <div class="heading"><h2>跨区输电</h2><small>单位 MW</small></div>
 <div id="head" class="line"></div><div id="list"></div>
@@ -37,4 +39,5 @@
 <p>中部、北陆与关西采用三个フェンス合计值，环网为虚拟节点。中国指日本中国地方。底图由 Natural Earth 简化旋转，位置仅作示意。</p>
 <p>区域分析按同一观测时间对直连潮流求和。价差为本区减邻区。<a href="https://www.jepx.jp/electricpower/market-data/spot/bid_curves.html">JEPX 分区曲线</a>仅取该分区价格点的买卖累计申报，缺失留空。上游流向最多展示三段，遇环网停止。<a href="https://www.kyuden.co.jp/td_area_jukyu/jukyu.html">九州电网</a>的月度资料使用半小时均值。</p>
 <p>回看使用本机保存的各日最新版本，可能包含事后修订。00:00 的区间结束值无数据时留空。每 5 分钟采集，网页每 15 秒同步。各源独立更新，缺失显示 —。所有时间均为 JST。</p></dialog>
+<dialog id="researchDialog"><div class="heading"><h2 id="rTitle"></h2><button id="rClose">✕</button></div><div id="researchBody"></div></dialog>
 </body></html>

@@ -1,0 +1,30 @@
+#research{display:flex;gap:6px;margin-bottom:10px}
+#research button,#researchDialog button{border:1px solid #456078;border-radius:7px;background:#183751;padding:7px 10px;font-weight:600;color:#e2f0ff}
+#research button{flex:1;font-size:13px}
+#research #buyOpen,#researchDialog .primary{background:var(--mint);color:#082c36;border-color:transparent}
+#researchDialog{width:min(1080px,96vw);max-width:96vw;max-height:92svh;background:#0d2033;padding:18px;scrollbar-gutter:stable}
+#researchDialog h2{font-size:19px}
+#researchDialog h3{font-size:15px;margin:20px 0 7px}
+#researchDialog p{font-size:13px;color:#bdd2e4;margin:9px 0}
+#researchDialog .warn{color:#ffcb8d;border-left:3px solid #ffa24c;padding:6px 12px;background:#302d2f}
+#researchDialog input,#researchDialog select{width:100%;border:1px solid #48647a;background:#102b41;color:white;font:inherit;padding:8px;border-radius:6px;color-scheme:dark;min-width:0}
+#researchDialog label{display:grid;gap:4px;color:#bad4e6;font-size:13px;min-width:0}
+#researchDialog .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;align-items:end;margin:14px 0}
+#researchDialog .scroll{max-height:320px;overflow:auto;border:1px solid #294760;border-radius:9px}
+#researchDialog th{background:#1a384e;position:sticky;top:0;z-index:1}
+#researchDialog tr:hover{background:#184357}
+#researchDialog td:first-child,#researchDialog th:first-child{text-align:left}
+#researchDialog tr.selected{background:#185149}
+#researchDialog details{margin:12px 0}
+#researchDialog summary{cursor:pointer;color:var(--mint);padding:6px 0}
+#researchDialog .row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#researchDialog .row select{width:auto;max-width:100%}
+#supply:not(:empty){margin-bottom:12px;padding:8px 10px;font-size:12px;color:#b5d2e3;background:#112b42;border-radius:9px}
+#supply b,#researchDialog b{color:var(--mint)}
+#supply div{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#researchDialog .metrics{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+#researchDialog .metrics b{font-size:16px}
+#researchDialog button:hover,#research button:hover{filter:brightness(1.14)}
+@media(min-width:1041px){#research{position:sticky;top:0;z-index:3;background:#0c1d30;box-shadow:0 -20px 0 2px #0c1d30,0 5px 8px #0c1d30}}
+#researchDialog .scroll td:first-child{position:sticky;left:0;background:#122a40}
+#researchDialog .scroll th:first-child{left:0;z-index:2}

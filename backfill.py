@@ -5,6 +5,7 @@ from datetime import datetime
 
 import collector
 import market
+import observations
 from server import ARCHIVE
 
 
@@ -22,6 +23,7 @@ def backfill(day):
         market.enrich(saved, day, saved.setdefault("errors", []))
         power.write_text(json.dumps(saved, ensure_ascii=False), "utf8")
     collector.collect(flows, day.strftime("%Y/%m/%d"))
+    observations.safe(observations.historical,day.date().isoformat())
     data = json.loads(flows.read_text("utf8"))
     missing = [l["route"] for l in data["lines"] if not l["series"] or l.get("failed")]
     if missing:
@@ -31,4 +33,4 @@ def backfill(day):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("date", help="YYYY-MM-DD")
-    backfill(datetime.strptime(parser.parse_args().date, "%Y-%m-%d"))
+    backfill(datetime.strptime(parser.parse_args().date, "%Y-%m-%d").replace(tzinfo=collector.JST))

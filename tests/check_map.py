@@ -40,9 +40,13 @@ def test_map():
 
     def respond(route):
         path = route.request.url.split("://")[1].partition("/")[2]
-        if path.startswith("api/"):
+        if path.startswith("api/observations/"):
+            slot = [{"free": 12}, {"free": -2}]
+            obs = {"links": {"seen": DAY+"T10:00:00+09:00", "data": {"中国 九州": [slot]*48}}}
+            route.fulfill(json=obs if path.endswith("10:05:00") else {})
+        elif path.startswith("api/"):
             route.fulfill(json=data[path.split("/")[1]])
-        elif path in ("", "locales.js", "app.js", "style.css", "japan.svg"):
+        elif path in ("", "analysis.css", "analysis.js", "locales.js", "app.js", "style.css", "japan.svg"):
             route.fulfill(path=ROOT / (path or "index.html"))
         else:
             route.fulfill(status=404)
@@ -172,6 +176,31 @@ def test_map():
         page.reload()
         assert page.locator("#language").input_value() == "en"
         assert page.locator("#areaSelect option[value='九州']").text_content() == "Kyushu"
+        page.click("#gridOpen")
+        page.wait_for_selector("#gridArea")
+        page.select_option("#gridSlot", "47")
+        assert "23:30" in page.inner_text("#researchBody")
+        page.click("#rClose")
+        page.click("#buyOpen")
+        page.fill("#tradeAt", DAY+"T10:05:00")
+        page.select_option("#slot", "26")
+        page.fill("#mw", "10")
+        page.fill("#price", "22")
+        page.click("#purchase button")
+        page.wait_for_selector("#answer table")
+        assert "Snapshot covers volume" in page.inner_text("#answer")
+        assert "5.000 MWh" in page.inner_text("#answer")
+        page.fill("#tradeAt", DAY+"T09:59:00")
+        page.click("#purchase button")
+        page.wait_for_selector("#answer table")
+        assert "Insufficient data" in page.inner_text("#answer")
+        assert "Snapshot covers volume" not in page.inner_text("#answer")
+        page.reload()
+        page.click("#buyOpen")
+        assert page.locator("#orderList option").count() == 3
+        page.select_option("#orderList", "0")
+        page.wait_for_selector("#answer table")
+        assert "Snapshot covers volume" in page.inner_text("#answer")
         browser.close()
 
 

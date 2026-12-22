@@ -255,6 +255,7 @@ function draw(){
  $('pub').textContent='发布时间 '+(market.published||'—')+' JST'
  $('checks').textContent='备用率发布 '+(market.published?.slice(-5)||'—')+'　·　市场采集 '+(market.checked?.slice(11,16)||'—')+' JST'
  detail()
+ window.updateResearch?.()
  if(languagePicker.value!=='zh'){
   for(const id of ['map','guide','intra','head','list','netPanel','detail','health','pub','checks'])bindings($(id))()
  }

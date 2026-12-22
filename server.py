@@ -1,5 +1,5 @@
-import logging
 import json
+import logging
 import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,7 +8,7 @@ from threading import Thread
 
 import collector
 import market
-
+import observations
 
 ARCHIVE = Path(__file__).with_name("history")
 
@@ -23,6 +23,7 @@ def archive(source):
     tmp = target.with_suffix(".tmp")
     tmp.write_bytes(raw)
     tmp.replace(target)
+    observations.archive_cache(data)
 
 
 def worker(collect):
@@ -32,13 +33,22 @@ def worker(collect):
             collect()
             archive(market if collect is market.collect else collector)
         except Exception:
-            logging.exception("%s update failed", collect.__module__)
+            logging.getLogger(__name__).exception("%s update failed", collect.__module__)
         time.sleep(max(30, 300 - (time.monotonic() - start)))
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        obs = re.fullmatch(r"/api/observations/(\d{4}-\d{2}-\d{2})(?:/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}))?", self.path)
+        if obs:
+            try:
+                payload = observations.snapshot(*obs.groups())
+            except ValueError:
+                return self.send_error(400)
+            return self.send_bytes(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode(), "application/json")
         files = {"/": ("index.html", "text/html; charset=utf-8"),
+                 "/analysis.js": ("analysis.js", "text/javascript; charset=utf-8"),
+                 "/analysis.css": ("analysis.css", "text/css"),
                  "/japan.svg": ("japan.svg", "image/svg+xml"),
                  "/locales.js": ("locales.js", "text/javascript; charset=utf-8"),
                  "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -75,6 +85,8 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+    for job in (observations.worker, observations.slow_worker):
+        Thread(target=job, daemon=True).start()
     for task in (market.collect, collector.collect):
         Thread(target=worker, args=(task,), daemon=True).start()
     print("http://127.0.0.1:8765", flush=True)
