@@ -2,11 +2,11 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Japan Power Flow · 日本电力地图</title>
-<link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<link rel="stylesheet" href="/style.css"><script defer src="/locales.js"></script><script defer src="/app.js"></script></head>
 <body>
 <header>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#3be1bd"/><path d="M5 19h8l5-12-1 22 6-13h8" fill="none" stroke="#0b2335" stroke-width="3" stroke-linejoin="round"/></svg>Japan Power Flow</div>
-<div class="clock"><span id="health">正在连接</span><time id="clock"></time><button id="info">数据说明 ↗</button></div>
+<div class="clock"><span id="health">正在连接</span><time id="clock"></time><select id="language" aria-label="语言"><option value="zh">中文</option><option value="ja">日本語</option><option value="en">English</option></select><button id="info">数据说明 ↗</button></div>
 </header>
 <main>
 <section>
@@ -17,7 +17,7 @@
 </div>
 <div class="viewport"><svg id="map" viewBox="0 0 1100 810" aria-label="日本跨区电力地图"></svg></div>
 <div id="timeline"><select id="day" aria-label="回看日期"></select><button id="play" aria-label="播放或暂停">▶</button><button id="back" title="前五分钟">‹</button><strong id="moment"></strong><button id="next" title="后五分钟">›</button><input id="slider" type="range" min="0" step="5" aria-label="回看时刻"><button id="live">● 实时</button></div>
-<div class="legend"><span><b>¥</b> 日前价 / kWh</span><span>负荷 MW · 实测时刻</span><span>区域备用率 %</span><span id="guide"></span></div>
+<div class="legend"><span><b>¥</b> 区域日前价 / kWh</span><span id="intra">全国时间前均价 —</span><span>负荷 MW · 实测时刻</span><span>区域备用率 %</span><span id="guide"></span></div>
 </section>
 <aside>
 <div id="netPanel" hidden></div><div id="overview">
@@ -30,6 +30,7 @@
 <dialog id="records"><div class="heading"><h2 id="recordTitle"></h2><button id="done">关闭 ×</button></div><p class="dim" id="note"></p><div id="grid"></div></dialog>
 <dialog id="about"><button id="close">关闭 ×</button><h2>数据与更新频率</h2>
 <p><a href="https://www.jepx.jp/electricpower/market-data/spot/">JEPX 日前市场</a>　显示日本时间当前半小时交割的区域价格，单位为日元/kWh。每日读取当日 48 个时段，到点切换。</p>
+<p><a href="https://www.jepx.jp/electricpower/market-data/intraday/">JEPX 時間前市場</a>　显示同一交割时段的全国平均成交价（日元/kWh），不区分区域。无成交或未公布时显示 —。历史回看按交割时段匹配，非逐笔报价。</p>
 <p><a href="https://www.occto.or.jp/institution/keitoujouhou/">九家电网公司</a>　取各地「でんき予報」最新 5 分钟实际用电值，万 kW 换算为 MW。橙色时间表示实测已超过 10 分钟或获取失败。</p>
 <p><a href="https://web-kohyo.occto.or.jp/kks-web-public/">OCCTO 区域备用率</a>　取当前半小时エリア予備率预测。<span id="pub"></span></p>
 <p><a href="https://www.occto.or.jp/institution/keitoujouhou/">OCCTO 系統情報サービス</a>　实际潮流按最新实测方向显示，空容量取当前 5 分钟区间的官方双向值，反向按绝对值显示。同一区域对的往返弧线同色，方向看箭头，虚线表示延迟或缺报。点击线路查看两方向数据。双弧线分别表示两个可送方向，实测为净值。</p>

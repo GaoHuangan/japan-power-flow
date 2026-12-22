@@ -26,6 +26,8 @@ def demo():
             caps[stamp] = [1234 + 30*i, 25 + 111*i]
         lines.append(dict(name=NAMES[i], route=route, series=series, capacity=caps))
     market = dict(day=DAY.replace("-", "/"), areas=AREAS, errors=[],
+                  groups=[[dict(areas=["九州","中国"],buy=12014,sell=12035.3),dict(areas=["东京"])]]*48,
+                  intraday=[None]*27+[35.33]+[None]*20,
                   prices=[[13.25, 14.77, 21.32, 17.24, 12.64, 11.49, 9.86, 8.15, 7.92]]*48,
                   reserve=[[14.28, 9.94, 8.35, 11.7, 17.03, 14.54, 10.42, 19.85, 22.4]]*48,
                   loads={a: [["13:30", n]] for a,n in zip(AREAS, [3520,10400,36700,17200,3880,18360,7460,3320,9280])},
@@ -40,7 +42,7 @@ def test_map():
         path = route.request.url.split("://")[1].partition("/")[2]
         if path.startswith("api/"):
             route.fulfill(json=data[path.split("/")[1]])
-        elif path in ("", "app.js", "style.css", "japan.svg"):
+        elif path in ("", "locales.js", "app.js", "style.css", "japan.svg"):
             route.fulfill(path=ROOT / (path or "index.html"))
         else:
             route.fulfill(status=404)
@@ -53,6 +55,11 @@ def test_map():
         page.goto("http://localhost:8765/")
         page.locator("#back").click()
         page.get_by_text("13:30", exact=True).first.wait_for()
+        assert "¥35.33" in page.locator("#intra").inner_text()
+        page.locator("#back").click()
+        assert "—" in page.locator("#intra").inner_text()
+        page.locator("#next").click()
+        assert "¥35.33" in page.locator("#map").text_content()
         colors = []
         for mode in ("flow", "cap"):
             page.locator(f"[data-mode={mode}]").click()
@@ -69,6 +76,15 @@ def test_map():
         assert page.locator("#grid tbody tr").count() > 100
         page.locator("#done").click()
         page.locator("#areaSelect").select_option(label="九州")
+        assert "九州日前 ¥7.92" in page.locator("#netPanel").inner_text()
+        assert "全国时间前均价 ¥35.33" in page.locator("#netPanel").inner_text()
+        page.locator("#record").click()
+        assert page.locator("#grid tr.sel td").all_text_contents()[1:3] == ["7.92", "35.33"]
+        page.locator("#done").click()
+        assert page.locator(".trace").count() == 6
+        assert "送出 1,024" in page.locator(".relation").inner_text()
+        assert "受入 1,504" in page.locator(".relation").inner_text()
+        assert "12,014.0" in page.locator(".trace").last.inner_text()
         assert "関門連系線" in page.locator("#netPanel").inner_text()
         assert page.locator("#map g[opacity='0.22'] .wire").count() == 18
         page.locator("#findImports").click()
@@ -138,6 +154,24 @@ def test_map():
                 assert svg.get_attribute("viewBox") == initial_view
                 assert page.evaluate("window.scrollY") == 0
                 assert page.locator("#timeline").bounding_box() == timeline
+        page.select_option("#areaSelect", "中国")
+        page.select_option("#peer", "九州")
+        page.locator("#plus").click()
+        view = svg.get_attribute("viewBox")
+        selected_time = page.locator("#moment").inner_text()
+        for lang, name in (("en", "Chugoku"), ("ja", "中国"), ("zh", "中国")):
+            page.select_option("#language", lang)
+            assert name in page.locator("#netPanel h2").inner_text()
+            assert page.locator("#peer").input_value() == "九州"
+            assert page.locator("#moment").inner_text() == selected_time
+            assert svg.get_attribute("viewBox") == view
+            assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        page.locator(".trace svg").first.click()
+        assert page.locator("#moment").inner_text() != selected_time
+        page.select_option("#language", "en")
+        page.reload()
+        assert page.locator("#language").input_value() == "en"
+        assert page.locator("#areaSelect option[value='九州']").text_content() == "Kyushu"
         browser.close()
 
 

@@ -18,6 +18,14 @@
 
 > 预览使用离线演示数据。运行后从各发布方获取公开数据，首次加载时线路逐条出现。
 
+## 区域分析与语言
+
+在右上角切换中文、日本語或 English。浏览器会记住选择。语言包位于 `locales.js`，以中文原文为键，区域标识与数据接口保持不变。
+
+选择区域后，在面板中查看同刻净受电、负荷占比和各线路双向空容量。净受电为负表示向外送电。占比按净交换功率绝对值除以同刻实测负荷计算。空容量不超过 150 MW 时显示本站提示，官方市场分断以 JEPX 公开分区为准。
+
+点击任一同步走势可回看对应时刻。每一行独立缩放，可切换空容量线路。日前价按区域展示，时间前均价为全国值。申报曲线使用分区出清价位的累计量，分区改变时断开。
+
 ## 快速启动
 
 需要 Python 3.11 或更高版本、现代浏览器和网络连接。无需数据库或前端构建工具。
@@ -59,6 +67,7 @@ python3 -m venv .venv
 | --- | --- | --- |
 | 实际净潮流、双向剩余容量 | [OCCTO 系統情報サービス](https://www.occto.or.jp/institution/keitoujouhou/) | 5 分钟区间，MW |
 | 区域电价 | [JEPX 日前市场](https://www.jepx.jp/electricpower/market-data/spot/) | 当日 48 个半小时交割时段，日元/kWh |
+| 全国时间前均价 | [JEPX 時間前市場](https://www.jepx.jp/electricpower/market-data/intraday/) | 同一交割半小时的全国平均成交价，日元/kWh。无成交或未公布时显示 —。 |
 | 用电负荷 | [各区域输配电公司](https://www.occto.or.jp/institution/keitoujouhou/) | 通常为 5 分钟实测，部分历史仅有小时值 |
 | 区域备用率 | [OCCTO 広域予備率](https://web-kohyo.occto.or.jp/kks-web-public/) | 当前半小时区域预测，% |
 

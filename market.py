@@ -130,8 +130,39 @@ def spot_file(kind, suffix):
                headers={"Referer": page, "Cache-Control": "no-cache"}).content
 
 
+def intraday_prices(raw, day):
+    """JEPX national average by delivery slot. Header encoding varies by file."""
+    values = [None] * 48
+    found = False
+    for row in csv.reader(io.StringIO(raw.decode("ascii", errors="replace"))):
+        if not row or row[0] != day:
+            continue
+        if len(row) != 9 or not 1 <= int(row[1]) <= 48:
+            raise ValueError("Unexpected JEPX intraday row")
+        found = True
+        # Date, slot, open, high, low, close, average, kWh, trade count.
+        if row[6].strip() not in ("", "-") and int(row[8] or 0) > 0:
+            values[int(row[1])-1] = number(row[6])
+    if not found:
+        raise ValueError("Missing JEPX intraday delivery day")
+    return values
+
+
+def intraday_file(year):
+    return get("https://www.jepx.jp/js/csv_read.php",
+               params=dict(dir="intraday", file=f"intraday_{year}.csv"),
+               headers={"Referer": "https://www.jepx.jp/electricpower/market-data/intraday/",
+                        "Cache-Control": "no-cache"}).content
+
+
 def enrich(data, now, errors, summary=None):
     day = data["day"]
+    try:
+        raw = intraday_file(now.year - (now.month < 4))
+        data["intraday"] = intraday_prices(raw, day)
+    except Exception:
+        errors.append("intraday")
+        logging.exception("JEPX intraday")
     if not data.get("prices") or not data.get("spot"):
         try:
             raw = summary or spot_file("spot_summary", now.year - (now.month < 4))

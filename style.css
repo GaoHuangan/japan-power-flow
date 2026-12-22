@@ -112,3 +112,21 @@ tbody tr{cursor:pointer}tbody tr:hover,tr.sel{background:#21485d}
 @media(max-width:680px){
  .viewport{max-height:calc(100svh - 282px)}
 }
+#language,#peer{border:1px solid #496077;border-radius:7px;background:#132c42;color:#ecf7ff;padding:6px;font:inherit;cursor:pointer}
+#peer{width:100%;margin-top:14px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#294055;border-radius:10px;overflow:hidden;margin-top:12px}
+.metrics>div{background:#132c42;padding:9px}
+.metrics b{display:block;font-size:19px}
+.metrics>div:nth-child(-n+2) b{color:var(--mint)}
+.limit{color:var(--gold)}
+.trace{padding:10px 0 6px;border-top:1px solid #ffffff20;font-size:13px}
+.traceKeys{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;font-size:12px}
+#detail .trace svg{height:50px;background:linear-gradient(90deg,#ffffff12 1px,transparent 1px) 0 0/25% 100%,#0d2033;cursor:crosshair}
+#netPanel .heading,#detail .heading{flex-wrap:wrap;gap:4px}
+#netPanel,.trace,.heading{overflow-wrap:anywhere}
+#health{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.clock{min-width:0}
+.clock>*:not(#health),.brand{flex:none}
+@media(max-width:1050px){.clock{gap:6px}#info{padding:5px}#language{font-size:12px;padding:5px 2px}}
+@media(max-width:680px){.clock{font-size:11px}.toolbar button{padding:5px 7px}.toolbar{gap:4px}}
+@media(max-width:380px){.toolbar button{font-size:11px;padding:5px 4px}}
