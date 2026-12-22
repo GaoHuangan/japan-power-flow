@@ -76,6 +76,106 @@ def get(url, **kwargs):
     return response
 
 
+def spot_volumes(raw, day):
+    """Nationwide bids and cleared energy per half hour, in MWh."""
+    values = {}
+    for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+        if row["受渡日"] == day:
+            values[int(row["時刻コード"])-1] = {
+                key: number(row[field])/1000 for key, field in (
+                    ("buy", "買い入札量(kWh)"), ("sell", "売り入札量(kWh)"),
+                    ("cleared", "約定総量(kWh)"))}
+    return [values[i] for i in range(48)]
+
+
+def bid_groups(groups, curves, day, rates):
+    """Use only published groups. Never assign system bids to a single area."""
+    result = [[] for _ in range(48)]
+    keys = {}
+    def rows(raw):
+        for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+            if row["電力受渡日"] != day.replace("/", ""):
+                raise ValueError("Inconsistent delivery day")
+            slot = int(row["商品コード"])-1
+            if not 0 <= slot < 48:
+                raise ValueError("Invalid slot")
+            group = row["分断エリア連番"].strip()
+            if group:
+                yield (slot, group), row
+    for key, row in rows(groups):
+        slot = key[0]
+        names = row["エリアグループ"].split("・")
+        indices = [JP.index(name) for name in names]
+        if len({rates[slot][i] for i in indices}) != 1:
+            continue
+        item = {"areas": [AREAS[i] for i in indices], "price": rates[slot][indices[0]]}
+        keys[key] = item
+        result[slot].append(item)
+    for key, row in rows(curves):
+        item = keys.get(key)
+        if item is not None and number(row["入札価格(円/kWh)"]) == item["price"]:
+            item["buy"] = number(row["買入札量累積(MW)"])
+            item["sell"] = number(row["売入札量累積(MW)"])
+    if not keys:
+        raise ValueError("No area groups")
+    return result
+
+
+def spot_file(kind, suffix):
+    page = "https://www.jepx.jp/electricpower/market-data/spot/"
+    if kind != "spot_summary":
+        page += "bid_curves.html"
+    return get("https://www.jepx.jp/js/csv_read.php",
+               params=dict(dir=kind, file=f"{kind}_{suffix}.csv"),
+               headers={"Referer": page, "Cache-Control": "no-cache"}).content
+
+
+def enrich(data, now, errors, summary=None):
+    day = data["day"]
+    if not data.get("prices") or not data.get("spot"):
+        try:
+            raw = summary or spot_file("spot_summary", now.year - (now.month < 4))
+            data["prices"] = prices(raw, day)
+            data["spot"] = spot_volumes(raw, day)
+        except Exception:
+            errors.append("prices")
+            logging.exception("JEPX summary")
+    if data.get("prices") and not data.get("groups"):
+        try:
+            suffix = day.replace("/", "")
+            data["groups"] = bid_groups(spot_file("spot_splitting_areas", suffix),
+                                        spot_file("spot_bid_curves", suffix), day, data["prices"])
+        except Exception:
+            errors.append("groups")
+            logging.exception("JEPX groups")
+
+
+def kyushu_history(raw, day):
+    """Half-hour averages. Kyushu's positive tie-line values indicate exports."""
+    text = raw.decode("cp932")
+    rows = csv.DictReader(io.StringIO(text[text.index("DATE,TIME,"):]))
+    result = [None] * 48
+    for row in rows:
+        if row["DATE"] != day.replace("/", ""):
+            continue
+        h, m = map(int, row["TIME"].split(":")[:2])
+        end = h * 60 + m
+        if not 30 <= end <= 1440 or end % 30:
+            raise ValueError("Unexpected Kyushu interval")
+        result[end // 30 - 1] = {"load": number(row["エリア需要"]),
+                                "net": -number(row["連系線"])}
+    return result
+
+
+def add_kyushu(data):
+    month = data["day"].replace("/", "")[:6]
+    url = f"https://www.kyuden.co.jp/td_area_jukyu/csv/eria_jukyu_{month}_09.csv"
+    try:
+        data["kyushu"] = kyushu_history(get(url).content, data["day"])
+    except (requests.RequestException, ValueError, KeyError):
+        logging.warning("Kyushu monthly data unavailable for %s", month)
+
+
 def collect(cache=CACHE, date=None):
     now = date or datetime.now(JST)
     day = now.strftime("%Y/%m/%d")
@@ -83,17 +183,7 @@ def collect(cache=CACHE, date=None):
     if data.get("day") != day:
         data = dict(day=day, areas=AREAS, loads={})
     errors = []
-    if not data.get("prices"):
-        try:
-            year = now.year - (now.month < 4)
-            r = get("https://www.jepx.jp/js/csv_read.php",
-                    params=dict(dir="spot_summary", file=f"spot_summary_{year}.csv"),
-                    headers={"Referer": "https://www.jepx.jp/electricpower/market-data/spot/",
-                             "Cache-Control": "no-cache"})
-            data["prices"] = prices(r.content, day)
-        except Exception:
-            errors.append("prices")
-            logging.exception("JEPX")
+    enrich(data, now, errors)
     try:
         obj = get("https://web-kohyo.occto.or.jp/kks-web-public/home/dailyData",
                   params={"inputDate": day}).json()
@@ -119,6 +209,8 @@ def collect(cache=CACHE, date=None):
                     continue
                 logging.exception("Demand %s", area)
                 errors.append(area)
+    if date and "九州" not in data["loads"]:
+        add_kyushu(data)
     data.update(errors=errors, checked=datetime.now(JST).isoformat())
     tmp = cache.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), "utf8")

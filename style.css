@@ -65,3 +65,18 @@ tbody tr{cursor:pointer}tbody tr:hover,tr.sel{background:#21485d}
 @media(max-width:680px){#timeline{margin:0 7px 6px;padding:6px;gap:2px;flex-wrap:wrap}#slider{flex-basis:100%;order:2}#live{margin-left:auto}}
 
 #list .line>span:first-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--route);border:1px solid #ffffff88}
+
+#overview:not([hidden]){display:flex;flex-direction:column;flex:1}
+#areaSelect{font:inherit;font-size:13px;color:#123451;background:white;padding:10px 12px;border:1px solid #c3d7df;border-radius:9px}
+#allRoutes,#findImports{color:var(--mint);font-size:13px;padding:0}
+#findImports{width:100%;border:1px solid #37605f;border-radius:7px;padding:7px;background:#113238}
+.net,.relation,.trade,.routeHint{margin:10px 0;padding:10px 12px;border-radius:9px;background:#132c42}
+.net{display:flex;align-items:center;justify-content:space-between;color:var(--mint)}
+.net b{font-size:23px}
+.relation{font-size:13px;border-left:3px solid #609db6;line-height:1.65}
+.relation strong{color:#8de9d9}
+.trade{font-size:13px;line-height:1.8}
+.trade b{color:#87e5d2}
+.routeHint{font-size:12px;color:#c1d4e3}
+#records{width:min(1100px,96vw)}
+@media(max-width:680px){.toolbar{flex-wrap:wrap}#areaSelect{order:3;width:100%}}

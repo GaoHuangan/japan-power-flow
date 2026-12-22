@@ -17,6 +17,10 @@ def backfill(day):
     flows = folder / "snapshot.json"
     if not power.exists() or json.loads(power.read_text("utf8")).get("errors"):
         market.collect(power, day)
+    else:
+        saved = json.loads(power.read_text("utf8"))
+        market.enrich(saved, day, saved.setdefault("errors", []))
+        power.write_text(json.dumps(saved, ensure_ascii=False), "utf8")
     collector.collect(flows, day.strftime("%Y/%m/%d"))
     data = json.loads(flows.read_text("utf8"))
     missing = [l["route"] for l in data["lines"] if not l["series"] or l.get("failed")]

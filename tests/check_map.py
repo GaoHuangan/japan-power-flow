@@ -67,6 +67,16 @@ def test_map():
         assert colors[0] == colors[1]
         page.locator("#record").click()
         assert page.locator("#grid tbody tr").count() > 100
+        page.locator("#done").click()
+        page.locator("#areaSelect").select_option(label="九州")
+        assert "関門連系線" in page.locator("#netPanel").inner_text()
+        assert page.locator("#map g[opacity='0.22'] .wire").count() == 18
+        page.locator("#findImports").click()
+        assert page.locator("#grid tbody tr").count() > 0
+        page.locator("#grid tbody tr").first.click()
+        assert "净受电" in page.locator(".net").inner_text()
+        page.locator("#allRoutes").click()
+        assert page.locator("#list").is_visible()
         browser.close()
 
 

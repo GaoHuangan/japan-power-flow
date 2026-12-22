@@ -12,6 +12,7 @@
 <section>
 <div class="toolbar">
 <div class="switch"><button data-mode="flow" class="on">实际潮流</button><button data-mode="cap">剩余容量</button></div>
+<select id="areaSelect" aria-label="选择区域分析"><option value="">区域分析 · 全部</option><option>九州</option><option>中国</option><option>四国</option><option>关西</option><option>北陆</option><option>中部</option><option>东京</option><option>东北</option><option>北海道</option></select>
 <div class="zoom"><button id="minus" aria-label="缩小">−</button><button id="reset">复位</button><button id="plus" aria-label="放大">＋</button></div>
 </div>
 <div class="viewport"><svg id="map" viewBox="0 0 1100 810" aria-label="日本跨区电力地图"></svg></div>
@@ -19,9 +20,10 @@
 <div class="legend"><span><b>¥</b> 日前价 / kWh</span><span>负荷 MW · 实测时刻</span><span>区域备用率 %</span><span id="guide"></span></div>
 </section>
 <aside>
+<div id="netPanel" hidden></div><div id="overview">
 <div class="heading"><h2>跨区输电</h2><small>单位 MW</small></div>
 <div id="head" class="line"></div><div id="list"></div>
-<div id="detail"></div>
+</div><div id="detail"></div>
 </aside>
 </main>
 <footer><span>OCCTO · JEPX · 日本九家输配电公司　 /　数据经整理与可视化</span><span id="checks"></span></footer>
@@ -32,5 +34,6 @@
 <p><a href="https://web-kohyo.occto.or.jp/kks-web-public/">OCCTO 区域备用率</a>　取当前半小时エリア予備率预测。<span id="pub"></span></p>
 <p><a href="https://www.occto.or.jp/institution/keitoujouhou/">OCCTO 系統情報サービス</a>　实际潮流按最新实测方向显示，空容量取当前 5 分钟区间的官方双向值，反向按绝对值显示。同一区域对的往返弧线同色，方向看箭头，虚线表示延迟或缺报。点击线路查看两方向数据。双弧线分别表示两个可送方向，实测为净值。</p>
 <p>中部、北陆与关西采用三个フェンス合计值，环网为虚拟节点。中国指日本中国地方。底图由 Natural Earth 简化旋转，位置仅作示意。</p>
+<p>区域分析按同一观测时间对直连潮流求和。价差为本区减邻区。<a href="https://www.jepx.jp/electricpower/market-data/spot/bid_curves.html">JEPX 分区曲线</a>仅取该分区价格点的买卖累计申报，缺失留空。上游流向最多展示三段，遇环网停止。<a href="https://www.kyuden.co.jp/td_area_jukyu/jukyu.html">九州电网</a>的月度资料使用半小时均值。</p>
 <p>回看使用本机保存的各日最新版本，可能包含事后修订。00:00 的区间结束值无数据时留空。每 5 分钟采集，网页每 15 秒同步。各源独立更新，缺失显示 —。所有时间均为 JST。</p></dialog>
 </body></html>

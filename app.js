@@ -39,9 +39,10 @@ function region(name,m){
  const point=samples.findLast(p=>p[0]<=hm(m))
  const lag=point?m-Number(point[0].slice(0,2))*60-Number(point[0].slice(3)):Infinity
  const hourly=market.hourly?.includes(name),limit=hourly?59:10
+ const monthly=name==='九州'&&!point?market.kyushu?.[slot]:null
  const late=lag>limit||(cursor==null&&market.errors.includes(name))
- return {price:market.prices?.[slot]?.[i],load:lag===0||hourly&&lag<60||cursor==null?point?.[1]:null,
-  time:hourly?"小时值":point?.[0],late,reserve:market.reserve?.[slot]?.[i]}
+ return {price:market.prices?.[slot]?.[i],load:monthly?.load??(lag===0||hourly&&lag<60||cursor==null?point?.[1]:null),
+  time:monthly?"半小时均值":hourly?"小时值":point?.[0],late:!monthly&&late,reserve:market.reserve?.[slot]?.[i]}
 }
 function read(line,m,live=false){
  const keyAt=stamp(date,m)
@@ -54,6 +55,97 @@ function read(line,m,live=false){
 }
 const label=(x,y,t,size=15,fill='#153249',weight=600,anchor='start')=>
  `<text x="${x}" y="${y}" fill="${fill}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${t}</text>`
+// Use a single timestamp for all edges. A partial boundary cannot yield net imports.
+function balance(name,m,live=false){
+ const attached=lines.filter(l=>l.route.split(' ').includes(name))
+ const boundary=attached.map(l=>new Map(l.series))
+ const time=live&&boundary.length?[...boundary[0].keys()].reverse().find(t=>t.startsWith(date)&&boundary.every(b=>b.has(t))):stamp(date,m)
+ const edges=attached.map((l,i)=>{
+  const amount=boundary[i].get(time)
+  const [a,b]=l.route.split(' '),second=b===name
+  return {other:second?a:b,net:amount==null?null:second?amount:-amount,
+   cap:read(l,m,live).caps[second?0:1],title:l.name}
+ })
+ const complete=edges.length&&edges.every(e=>e.net!=null)
+ const net=complete?edges.reduce((n,e)=>n+e.net,0):null
+ const stale=live&&(!time||Date.now()-Date.parse(time)>600000||attached.some(l=>l.failed))
+ return {edges,net,time,stale}
+}
+function imports(name,time){
+ if(!time)return []
+ const paths=[]
+ function walk(path){
+  for(const l of lines){
+   const mw=l.series.find(p=>p[0]===time)?.[1]
+   if(!mw)continue
+   const [src,dest]=mw>0?l.route.split(' '):l.route.split(' ').reverse()
+   if(dest!==path[0]||path.includes(src))continue
+   const next=[src,...path]
+   if(next.length>2)paths.push(next.join(' → '))
+   if(next.length<4&&src!=='环网')walk(next)
+  }
+ }
+ walk([name])
+ return paths
+}
+const flowWord=n=>n==null?'缺测':n>0?'净受电':n<0?'净送电':'平衡'
+function marketAt(name,m){
+ const slot=endSlot(m)
+ if(!validDay())return {}
+ return {spot:market.spot?.[slot],group:market.groups?.[slot]?.find(g=>g.areas.includes(name)),
+  avg:name==='九州'?market.kyushu?.[slot]:null}
+}
+function areaPanel(m){
+ const live=cursor==null
+ const {edges,net,time,stale}=balance(area,m,live)
+ const {spot,group,avg}=marketAt(area,m)
+ const start=endSlot(m)*30,price=region(area,m).price
+ const chains=imports(area,time)
+ const margin=region(area,m).reserve
+ const amount=n=>n==null?'—':fmt(Math.abs(n))
+ const period=hm(start)+'–'+(start===1410?'24:00':hm(start+30))
+ const links=edges.map(e=>{
+  const otherPrice=region(e.other,m).price
+  const diff=price==null||otherPrice==null?null:price-otherPrice
+  const arrow=e.net==null||!e.net?' · ':e.net>0?' → ':' ← '
+  return `<div class="relation"><div class="heading"><b>${e.other+arrow+area}</b><strong>${amount(e.net)} MW</strong></div>
+  <small>${e.title}　可受电 ${capfmt(e.cap)} MW</small>
+  <div class="dim">${e.other}电价 ${fmt(otherPrice,2)}　本区减邻区 ${diff>0?'+':''}${fmt(diff,2)} ¥/kWh</div></div>`
+ }).join('')
+ return `<div class="heading"><h2>${area} · 跨区收支</h2><button id="allRoutes">全部线路 ↗</button></div>
+ <div class="net"><span>${flowWord(net)}　<b>${amount(net)}</b> MW</span><small class="${stale?'late':''}">${time?.slice(11,16)||'—'} ${stale?'延迟':'实测'}</small></div>
+ ${avg?`<div class="dim">九州电网 ${period} 均值 · ${flowWord(avg.net)} ${amount(avg.net)} MW<br>平均负荷 ${fmt(avg.load)} MW</div>`:''}
+ ${links}
+ ${chains.length?`<div class="routeHint">同刻上游流向<br>${chains.join('<br>')}</div>`:''}
+ <div class="trade"><div class="heading"><b>JEPX 日前</b><small>${period} JST</small></div>
+ <div class="heading"><span>${area} ¥${fmt(price,2)}/kWh</span><span>备用率 ${fmt(margin,2)}%</span></div>
+ <small>公开申报分区 · ${group?.areas.join(' / ')||'该区无单独公开曲线'}</small>
+ <div class="heading"><span>区域价位累计申报</span><small>MW</small></div>
+ <div class="heading"><b>买 ${fmt(group?.buy,1)}</b><b>卖 ${fmt(group?.sell,1)}</b></div>
+ <small>全国买入申报 ${fmt(spot?.buy,2)} MWh<br>全国卖出申报 ${fmt(spot?.sell,2)} MWh<br>全国成交 ${fmt(spot?.cleared,2)} MWh</small></div>
+ <p class="dim">净受电不代表缺电。分区申报量不能分摊到单区，实际潮流无法确认订单卖方。</p>
+ <button id="findImports">查找净受电时段 →</button>`
+}
+function showImports(){
+ stop()
+ $('recordTitle').textContent=area+' · 净受电回溯'
+ $('note').textContent=date+' JST · 仅统计所有直连通道均有记录的时刻。点击一行回看。'
+ const rows=[]
+ let missing=0
+ for(let m=5;m<=Number($('slider').max);m+=5){
+  const {net,edges}=balance(area,m)
+  if(net==null){missing++;continue}
+  if(net<=0)continue
+  const {price,reserve}=region(area,m)
+  rows.push(`<tr data-m="${m}"><td>${hm(m)}</td><td>${fmt(net)}</td><td>${edges.filter(e=>e.net>0).map(e=>e.other+' '+fmt(e.net)).join(' / ')}</td><td>${fmt(price,2)}</td><td>${fmt(reserve,2)}</td></tr>`)
+ }
+ $('note').textContent+=' 净受电 '+rows.length+' 个观测点，缺测 '+missing+' 个。'
+ $('grid').innerHTML=rows.length?'<table><thead><tr><th>时刻</th><th>净受电 MW</th><th>直接送入区 MW</th><th>¥/kWh</th><th>备用率 %</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>':'当前日期没有可确认的净受电记录。可在时间轴切换日期。'
+ $('records').showModal()
+ $('grid').scrollTop=0
+}
+
+
 function draw(){
  const m=minute(),active=cursor===null
  $('moment').textContent=hm(m)
@@ -95,7 +187,8 @@ function draw(){
   const [a,b]=line.route.split(' '),[x,y]=coords[a],[u,v]=coords[b]
   const length=Math.hypot(u-x,v-y),nx=-(v-y)/length,ny=(u-x)/length
   const mx=(x+u)/2,my=(y+v)/2,rev=mw<0
-  const picked=area==null&&i===chosen
+  const picked=area?area===a||area===b:i===chosen
+  const opacity=area&&!picked?0.22:1
   const color=routeColors[line.route] || '#455d73'
   let shapes=''
   for(const dir of [0,1]){
@@ -115,15 +208,23 @@ function draw(){
     const str=mode==='cap'?capfmt(value):fmt(value)
     const w=str.length*9+14
     shapes+=`<path d="M${mx+sign*nx*14} ${my+sign*ny*14}L${tx} ${ty}" stroke="${color}" stroke-width="1.2" fill="none"/>`
-    texts+=`<g data-line="${i}" transform="translate(${tx},${ty})"><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="7" fill="${picked?color:'#fff'}" stroke="${color}"/>${label(0,5,str,15,picked?'white':color,700,'middle')}</g>`
+    texts+=`<g data-line="${i}" opacity="${opacity}" transform="translate(${tx},${ty})"><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="7" fill="${picked?color:'#fff'}" stroke="${color}"/>${label(0,5,str,15,picked?'white':color,700,'middle')}</g>`
    }
   }
-  svg+=`<g data-line="${i}" tabindex="0" role="button"><title>${a} → ${b}　${fmt(caps[0],3)} MW ／ ${b} → ${a}　${fmt(caps[1],3)} MW</title>${shapes}</g>`
+  svg+=`<g data-line="${i}" opacity="${opacity}" tabindex="0" role="button"><title>${a} → ${b}　${fmt(caps[0],3)} MW ／ ${b} → ${a}　${fmt(caps[1],3)} MW</title>${shapes}</g>`
   const flow=mode==='flow',flip=flow&&rev
   rows+=`<button data-line="${i}" style="--route:${color}" class="line ${picked?'active':''}"><span>${flip?b:a}<em>${flow&&mw?'→':'·'}</em>${flip?a:b}</span><b class="${(flow?late:capLate)?'late':''}">${flow?fmt(mw==null?null:Math.abs(mw)):capfmt(caps[0])}</b><span class="${flow?(late?'late':'dim'):(capLate?'late':'')}">${flow?time||'—':capfmt(caps[1])}</span></button>`
  })
  $('map').innerHTML=svg+dots+texts+cards
  $('list').innerHTML=rows
+ $('netPanel').hidden=!area
+ $('overview').hidden=!!area
+ $('areaSelect').value=area||''
+ if(area){
+  $('netPanel').innerHTML=areaPanel(m)
+  $('allRoutes').onclick=()=>{area=null;draw()}
+  $('findImports').onclick=showImports
+ }
  const warn=[!validDay()?'市场数据':market.published&&Date.now()-Date.parse(market.published.replaceAll('/','-').replace(' ','T')+':00+09:00')>3600000?'备用率':'',bad?'负荷 '+bad+' 区':'',delayed?'线路 '+delayed+' 组':'',...(market.errors||[]).filter(e=>e==='reserve'||e==='prices').map(e=>e==='reserve'?'备用率':'价格')].filter(Boolean)
  $('health').textContent=offline?'连接中断':!active?'历史回看':warn.length?'延迟 / 缺报　'+warn.join(' · '):'自动更新中'
  $('health').style.color=warn.length||offline?'#ffbe79':''
@@ -137,30 +238,34 @@ function detail(){
  const {mw,time,caps}=read(l,m,cursor===null)
  const {price,load,reserve,time:loadAt}=region(area,m)
  const [a,b]=l.route.split(' ')
- const points=area?(market.loads?.[area]||[]):l.series.filter(p=>p[0].startsWith(date)).map(([t,v])=>[t.slice(11,16),v])
+ const halfHourly=area==='九州'&&!market.loads?.[area]?.length&&market.kyushu
+ const points=halfHourly?market.kyushu.flatMap((s,i)=>s?[[hm(i*30),s.load]]:[]):area?(market.loads?.[area]||[]):l.series.filter(p=>p[0].startsWith(date)).map(([t,v])=>[t.slice(11,16),v])
  const min=Math.min(0,...points.map(p=>p[1])),max=Math.max(0,...points.map(p=>p[1]))
  const y=v=>65-60*(v-min)/(max-min||1)
  const toMin=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
  const last=Math.max(5,toMin(points.at(-1)?.[0]||'00:00'),m)
  const x=t=>t*310/last
- const d=points.map(([t,v],i)=>(!i||toMin(t)-toMin(points[i-1][0])>(market.hourly?.includes(area)?60:5)?'M':'L')+x(toMin(t))+','+y(v)).join(' ')
- $('detail').innerHTML=`<div class="heading"><h2>${area?area+' · 实测负荷':a+' → '+b+' · 正向为正'}</h2><button id="record">详细数据 ↗</button></div>
+ const d=points.map(([t,v],i)=>(!i||toMin(t)-toMin(points[i-1][0])>(halfHourly?30:market.hourly?.includes(area)?60:5)?'M':'L')+x(toMin(t))+','+y(v)).join(' ')
+ $('detail').innerHTML=`<div class="heading"><h2>${area?area+(halfHourly?' · 半小时平均负荷':' · 实测负荷'):a+' → '+b+' · 正向为正'}</h2><button id="record">详细数据 ↗</button></div>
  <div class="heading"><strong>${fmt(area?load:mw)} <small>MW</small></strong><small>${area?'¥'+fmt(price,2)+' / kWh　'+fmt(reserve,2)+'%':(time||'—')+' 实测'}</small></div>
  <svg id="chart" viewBox="0 0 310 70" preserveAspectRatio="none" style="cursor:crosshair"><path d="M0 ${y(0)}H310" stroke="#526782" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="#56e5c4" stroke-width="2"/><path d="M${x(m)} 0V70" stroke="#ffbe79"/></svg>
  <div class="heading dim"><span>00:00</span><span>${hm(last)}</span></div>
- <div class="dim">${area?'实测 '+(load==null?'—':loadAt)+'　备用率发布 '+(market.published?.slice(-5)||'—'):'空容量　'+a+'→'+b+' '+capfmt(caps[0])+'　/　'+b+'→'+a+' '+capfmt(caps[1])+' MW'}</div>`
+ <div class="dim">${area?(halfHourly?'':'实测 ')+(load==null?'—':loadAt)+'　备用率发布 '+(market.published?.slice(-5)||'—'):'空容量　'+a+'→'+b+' '+capfmt(caps[0])+'　/　'+b+'→'+a+' '+capfmt(caps[1])+' MW'}</div>`
  $('record').onclick=records
  $('chart').onclick=e=>seek(Math.round((e.clientX-e.currentTarget.getBoundingClientRect().left)/e.currentTarget.clientWidth*last/5)*5)
 }
 function records(){
+ stop()
  const l=lines[chosen],[a,b]=l.route.split(' ')
  $('recordTitle').textContent=area||l.name
  $('note').textContent=date+' · JST　点击一行回看该时刻。历史为当日最新修订值。'
- const titles=area?['时刻','日前 ¥/kWh','负荷 MW','实测时刻','备用率 %']:['时刻',a+'→'+b+' 净值 MW',a+'→'+b+' 空容量',b+'→'+a+' 空容量']
+ if(area)$('note').textContent+=' 正值为受电，负值为送电。分区申报与全国成交每半小时一值，重复行不可累加。'
+ const titles=area?['时刻','日前 ¥/kWh','负荷 MW','实测时刻','备用率 %','净受电 MW','分区','买申报 MW','卖申报 MW','全国成交 MWh']:['时刻',a+'→'+b+' 净值 MW',a+'→'+b+' 空容量',b+'→'+a+' 空容量']
  let rows=''
  for(let m=Number($('slider').max);m>=0;m-=5){
   const r=region(area,m),v=read(l,m)
-  const values=area?[fmt(r.price,2),fmt(r.load),r.load==null?'—':r.time,fmt(r.reserve,2)]:[fmt(v.mw),...v.caps.map(n=>fmt(n,3))]
+  const {group,spot}=area?marketAt(area,m):{}
+  const values=area?[fmt(r.price,2),fmt(r.load),r.load==null?'—':r.time,fmt(r.reserve,2),fmt(balance(area,m).net),group?.areas.join('/')||'—',fmt(group?.buy,1),fmt(group?.sell,1),fmt(spot?.cleared,2)]:[fmt(v.mw),...v.caps.map(n=>fmt(n,3))]
   rows+=`<tr data-m="${m}" class="${m===minute()?'sel':''}"><td>${hm(m)}</td>${values.map(n=>'<td>'+n+'</td>').join('')}</tr>`
  }
  $('grid').innerHTML='<table><thead><tr>'+titles.map(n=>'<th>'+n+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>'
@@ -183,6 +288,7 @@ $('grid').onclick=e=>{const row=e.target.closest('tr[data-m]');if(row){$('record
 $('done').onclick=()=>$('records').close()
 $('info').onclick=()=>$('about').showModal()
 $('close').onclick=()=>$('about').close()
+$('areaSelect').onchange=e=>{area=e.target.value||null;draw()}
 function select(e){
  const t=e.target.closest('[data-area],[data-line]')
  if(!t)return
@@ -237,6 +343,18 @@ async function refresh(){
 }
 $('day').onchange=e=>{stop();date=e.target.value;cursor=Math.min(minute(),date===today()?nowMinute():1435);lines=[];market={};$('detail').innerHTML='';refresh()}
 $('live').onclick=()=>{stop();cursor=null;date=today();refresh()}
+function openReplay(){
+ const params=new URLSearchParams(location.hash.slice(1))
+ const target=params.get('area'),day=params.get('date'),t=params.get('time')
+ if(!Object.hasOwn(coords,target)||target==='环网'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day>today()||!/^([01]\d|2[0-3]):[0-5][05]$/.test(t))return
+ stop()
+ date=day
+ area=target
+ cursor=Math.min(day===today()?nowMinute():1435,Number(t.slice(0,2))*60+Number(t.slice(3)))
+ lines=[];market={}
+}
+window.addEventListener('hashchange',()=>{openReplay();refresh()})
+openReplay()
 function tick(){
  $('clock').textContent=jst().slice(11,19)+' JST'
  if(cursor===null&&$('moment').textContent!==hm(nowMinute()))refresh()
